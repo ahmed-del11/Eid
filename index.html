@@ -228,21 +228,48 @@
             }
         }
 
-        // دالة تحميل الكارت كصورة
-        function downloadCard() {
-            try {
-                const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
-                const userName = userNameInput.value.trim() || 'تهنئة';
+        // دالة تحميل الكارت كصورة (متوافقة مع iOS Safari)
+        async function downloadCard() {
+            const userName = userNameInput.value.trim() || 'تهنئة';
+            const fileName = `تهنئة-عيد-الفطر-${userName.replace(/\s+/g, '-')}.jpg`;
 
+            try {
+                // تحويل الكانفاس إلى Blob
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+                const file = new File([blob], fileName, { type: 'image/jpeg' });
+
+                // محاولة استخدام Web Share API أولاً (يعمل على iOS بشكل ممتاز)
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({
+                        files: [file],
+                        title: 'تهنئة عيد الفطر 🌙',
+                        text: 'كل عام وأنتم بخير'
+                    });
+                    return;
+                }
+
+                // الطريقة التقليدية للمتصفحات الأخرى
+                const url = URL.createObjectURL(blob);
                 const link = document.createElement('a');
-                link.download = `تهنئة-عيد-الفطر-${userName.replace(/\s+/g, '-')}.jpg`;
-                link.href = dataUrl;
+                link.href = url;
+                link.download = fileName;
                 document.body.appendChild(link);
                 link.click();
                 document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+
             } catch (error) {
-                console.error("خطأ في التحميل:", error);
-                alert("عذراً، حدث خطأ أثناء محاولة حفظ الصورة. تأكد من إعدادات المتصفح.");
+                // Fallback: فتح الصورة في تاب جديد للحفظ يدوياً
+                if (error.name !== 'AbortError') {
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
+                    const newTab = window.open();
+                    if (newTab) {
+                        newTab.document.write(`<html><head><title>${fileName}</title></head><body style="margin:0;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#f0f0f0;"><img src="${dataUrl}" style="max-width:100%;height:auto;"/></body></html>`);
+                        newTab.document.close();
+                    } else {
+                        alert('اضغط مع الاستمرار على الصورة لحفظها');
+                    }
+                }
             }
         }
 
